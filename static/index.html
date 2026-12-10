@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小劇場イマーシブ音響制御卓 & 精密測定システム</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge">7ch IMMERSIVE + Ch8 SYNC</span>
+      <h1>小劇場イマーシブ音響制御・測定システム</h1>
+    </div>
+    <div class="status-bar">
+      <span id="audio-status" class="status-pill">初期化中...</span>
+      <button id="btn-ab-bypass" class="btn btn-toggle active" title="劇場測定補正のON/OFFを即座に切り替え">
+        劇場補正DSP: ON
+      </button>
+      <button id="btn-panic" class="btn btn-panic">PANIC (全遮断)</button>
+    </div>
+  </header>
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="tab-live">1. 空間定位マップ ＆ 本番キュー制御</button>
+    <button class="tab-btn" data-tab="tab-measure">2. 精密キャリブレーション測定ガイド（全25ステップ）</button>
+    <button class="tab-btn" data-tab="tab-hardware">3. スピーカー座標・ハードウェア・Ableton書き出し</button>
+  </nav>
+
+  <!-- ================= TAB 1: 本番空間定位＆キュー制御 ================= -->
+  <main id="tab-live" class="tab-content active">
+    <div class="live-grid">
+      <!-- 左：2Dステージ＆客席空間キャンバス -->
+      <section class="panel canvas-panel">
+        <div class="panel-header">
+          <h2>2D 劇場空間マップ（舞台奥＝上 / 客席後方＝下）</h2>
+          <div class="inline-controls">
+            <label>
+              テスト音源:
+              <select id="live-src-type">
+                <option value="pink">ピンクノイズ</option>
+                <option value="pulse">パルス（定位・位相確認用）</option>
+                <option value="tone">440Hz サイン波</option>
+              </select>
+            </label>
+            <button id="btn-live-toggle" class="btn btn-primary">ドラッグ試聴: OFF</button>
+          </div>
+        </div>
+
+        <canvas id="stage-canvas" width="640" height="520"></canvas>
+
+        <div class="spatial-params">
+          <div class="param-box">
+            <label>パンニングゾーン</label>
+            <select id="live-zone-mode">
+              <option value="stage_focus">Stage Focus（舞台面3ch優先・明瞭定位）</option>
+              <option value="full_360">Full 360°（全7ch囲み・空間移動）</option>
+            </select>
+          </div>
+          <div class="param-box">
+            <label>音像の広がり (Width): <span id="val-width">0.15</span></label>
+            <input type="range" id="live-width" min="0" max="1" step="0.05" value="0.15" />
+          </div>
+          <div class="param-box">
+            <label>ハース先行音ディレイ強度: <span id="val-haas">0.65</span></label>
+            <input type="range" id="param-haas" min="0" max="1" step="0.05" value="0.65" />
+          </div>
+          <div class="param-box">
+            <label>本番予測室温（音速自動補正）: <span id="val-live-temp">20.0</span> ℃</label>
+            <input type="range" id="live-temp" min="10" max="35" step="0.5" value="20.0" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 右：演劇キューリスト＆7chレベルメーター -->
+      <section class="panel cue-panel">
+        <div class="panel-header">
+          <h2>演劇本番キューリスト（Spaceキー＝GO / 300ms二重打ち防止付）</h2>
+          <div class="inline-controls">
+            <button id="btn-cue-go" class="btn btn-go">GO (Space)</button>
+            <button id="btn-cue-fade" class="btn btn-secondary">フェード停止</button>
+          </div>
+        </div>
+
+        <div id="go-feedback" class="feedback-bar">スタンバイ完了：キューを選択して GO を押してください</div>
+
+        <div class="cue-table-wrap">
+          <table class="cue-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>キュー名</th>
+                <th>モード</th>
+                <th>軌道 (X,Y)</th>
+                <th>状態</th>
+              </tr>
+            </thead>
+            <tbody id="cue-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 新規効果音アップロード -->
+        <form id="upload-cue-form" class="upload-box">
+          <h3>新規効果音ファイルをキューに追加</h3>
+          <div class="form-row">
+            <input type="file" id="cue-file" accept=".wav,.flac,.ogg" required />
+            <input type="text" id="cue-name" placeholder="キュー名（例：上手袖の電話ベル）" required />
+          </div>
+          <div class="form-row">
+            <select id="cue-zone">
+              <option value="stage_focus">Stage Focus（舞台優先）</option>
+              <option value="full_360">Full 360°（囲み）</option>
+            </select>
+            <label>開始X:<input type="number" id="cue-sx" value="-2.5" step="0.2" class="num-sm" /></label>
+            <label>開始Y:<input type="number" id="cue-sy" value="0.8" step="0.2" class="num-sm" /></label>
+            <label>終了X:<input type="number" id="cue-ex" value="2.5" step="0.2" class="num-sm" /></label>
+            <label>終了Y:<input type="number" id="cue-ey" value="0.8" step="0.2" class="num-sm" /></label>
+            <button type="submit" class="btn btn-primary">追加</button>
+          </div>
+        </form>
+
+        <!-- リアルタイム7chメーター＆配分表示 -->
+        <div class="meters-box">
+          <h3>GIGAPORT eX リアルタイム出力メーター ＆ パン配分</h3>
+          <div id="meters-container" class="meters-grid"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= TAB 2: 全25ステップ精密測定ガイド ================= -->
+  <main id="tab-measure" class="tab-content">
+    <div class="wizard-layout">
+      <!-- 左：全7フェーズ・25ステップ目次 -->
+      <aside class="wizard-sidebar">
+        <div class="sim-switch-box">
+          <label class="checkbox-label">
+            <input type="checkbox" id="chk-use-simulator" checked />
+            <span>仮想ルームシミュレータで動作検証（実機未接続時ON）</span>
+          </label>
+        </div>
+        <div id="wizard-step-list" class="step-list"></div>
+      </aside>
+
+      <!-- 右：現在のステップ詳細指示・チェックリスト・実行アクション -->
+      <section class="wizard-main panel">
+        <div class="wizard-top">
+          <span id="wiz-phase-badge" class="badge">Phase 1</span>
+          <span id="wiz-step-counter" class="step-counter">Step 1 / 25</span>
+        </div>
+
+        <h2 id="wiz-title" class="wiz-title">タイトル</h2>
+
+        <div id="wiz-why" class="wiz-why"></div>
+
+        <div id="wiz-warning" class="wiz-warning hidden"></div>
+
+        <div class="wiz-checklist-box">
+          <h3>作業者が行う具体的動作（すべて指差し確認してチェックを入れてください）</h3>
+          <div id="wiz-checklist" class="wiz-checklist"></div>
+        </div>
+
+        <!-- ステップ固有のインタラクティブ操作エリア -->
+        <div id="wiz-interactive" class="wiz-interactive"></div>
+
+        <!-- 測定結果グラフ・レポート表示エリア -->
+        <div id="wiz-results-area" class="wiz-results hidden">
+          <h3>測定結果・自動補正算出レポート</h3>
+          <canvas id="freq-chart" width="760" height="240"></canvas>
+          <div id="wiz-metrics-cards" class="metrics-grid"></div>
+        </div>
+
+        <div class="wizard-footer">
+          <button id="btn-wiz-prev" class="btn btn-secondary">← 前のステップへ</button>
+          <button id="btn-wiz-next" class="btn btn-primary">確認完了・次のステップへ →</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= TAB 3: スピーカー設定＆Ableton書き出し ================= -->
+  <main id="tab-hardware" class="tab-content">
+    <div class="hw-grid">
+      <section class="panel">
+        <h2>7chスピーカー物理座標・タイムアライメント・トリム一覧</h2>
+        <p class="hint">測定ウィザード完了時に自動反映されます。手動微調整も可能です。</p>
+        <table class="cue-table">
+          <thead>
+            <tr>
+              <th>Ch</th>
+              <th>名称</th>
+              <th>X (m)</th>
+              <th>Y (m)</th>
+              <th>Z (m)</th>
+              <th>補正ディレイ (ms)</th>
+              <th>出力トリム (dB)</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="speaker-tbody"></tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Ableton Live用 7chマルチトラックWAV書き出し</h2>
+        <p class="hint">
+          指定したキューの空間移動軌道を演算し、Ch1(Stage L)〜Ch7(Surround R)の独立モノラルWAV 7本 ＋ 8chマスターWAVを一括出力します。
+        </p>
+        <div class="export-form">
+          <label>
+            書き出すキュー:
+            <select id="export-cue-select"></select>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="export-bake-cal" />
+            <span>劇場測定補正（ディレイ・トリム・ルームEQ）をWAVに焼き込む（本番をAbleton単体で鳴らす場合ON）</span>
+          </label>
+          <button id="btn-export-ableton" class="btn btn-primary">Ableton用WAV一括書き出し実行</button>
+        </div>
+        <pre id="export-result" class="code-box">書き出し結果がここに表示されます</pre>
+
+        <hr class="divider" />
+        <h2>Windows オーディオデバイス選択</h2>
+        <div class="export-form">
+          <select id="audio-device-select"></select>
+          <button id="btn-apply-device" class="btn btn-secondary">出力デバイス適用</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
